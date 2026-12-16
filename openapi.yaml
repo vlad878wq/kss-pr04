@@ -1,0 +1,950 @@
+openapi: 3.1.0
+info:
+  title: Бронювання аудиторій API
+  version: 1.0.0
+  summary: Управління аудиторіями, користувачами та бронюваннями
+  description: Варіант № 2. Верезій Владислав, група 456-Д. API використовує JSON camelCase, URI /api/v1, Bearer-автентифікацію
+    та Problem Details.
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+- url: http://localhost:3000/api/v1
+  description: Локальний сервер розробки
+tags:
+- name: auth
+  description: Автентифікація
+- name: rooms
+  description: Аудиторії
+- name: bookings
+  description: Бронювання
+- name: users
+  description: Користувачі
+security:
+- bearerAuth: []
+paths:
+  /auth/login:
+    post:
+      tags:
+      - auth
+      operationId: login
+      summary: Вхід у систему
+      x-kss-action: true
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Вхід успішний
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /rooms:
+    get:
+      tags:
+      - rooms
+      operationId: listRooms
+      summary: Список аудиторій
+      description: 'Доступ: усі автентифіковані.'
+      responses:
+        '200':
+          description: Сторінка аудиторій
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoomPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      parameters:
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/PageSize'
+      - name: building
+        in: query
+        schema:
+          type: string
+        description: Корпус
+      - name: minCapacity
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+        description: Мінімальна місткість
+      - name: sort
+        in: query
+        schema:
+          type: string
+          enum:
+          - name
+          - -name
+          - capacity
+          - -capacity
+          - createdAt
+          - -createdAt
+          default: name
+        description: Поле сортування; мінус означає спадання
+    post:
+      tags:
+      - rooms
+      operationId: createRoom
+      summary: Створення аудиторії
+      description: 'Доступ: диспетчер.'
+      responses:
+        '201':
+          description: Створено
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Room'
+          headers:
+            Location:
+              description: Адреса створеного ресурсу
+              schema:
+                type: string
+                format: uri-reference
+              example: /api/v1/rooms/1
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateRoomRequest'
+  /rooms/{roomId}:
+    get:
+      tags:
+      - rooms
+      operationId: getRoom
+      summary: Читання аудиторії
+      description: 'Доступ: усі автентифіковані.'
+      responses:
+        '200':
+          description: Аудиторія
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Room'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      parameters: &id001
+      - &id002
+        $ref: '#/components/parameters/RoomId'
+    patch:
+      tags:
+      - rooms
+      operationId: updateRoom
+      summary: Часткове оновлення аудиторії
+      description: 'Доступ: диспетчер.'
+      responses:
+        '200':
+          description: Оновлено
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Room'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+      parameters: *id001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateRoomRequest'
+    delete:
+      tags:
+      - rooms
+      operationId: deleteRoom
+      summary: Видалення аудиторії
+      description: 'Доступ: диспетчер.'
+      responses:
+        '204':
+          description: Видалено
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+      parameters: *id001
+  /rooms/{roomId}/bookings:
+    get:
+      tags:
+      - bookings
+      operationId: listRoomBookings
+      summary: Бронювання аудиторії
+      description: 'Доступ: усі автентифіковані.'
+      responses:
+        '200':
+          description: Сторінка бронювань
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      parameters:
+      - *id002
+      - &id004
+        $ref: '#/components/parameters/Page'
+      - &id005
+        $ref: '#/components/parameters/PageSize'
+      - &id006
+        name: status
+        in: query
+        schema:
+          type: string
+          enum: &id012
+          - pending
+          - confirmed
+          - cancelled
+        description: Стан бронювання
+      - &id007
+        name: startsFrom
+        in: query
+        schema: &id003
+          type: string
+          format: date-time
+        description: Початок інтервалу пошуку
+      - &id008
+        name: startsTo
+        in: query
+        schema: *id003
+        description: Кінець інтервалу пошуку
+      - &id009
+        name: sort
+        in: query
+        schema:
+          type: string
+          enum:
+          - startsAt
+          - -startsAt
+          - createdAt
+          - -createdAt
+          default: startsAt
+        description: Поле сортування; мінус означає спадання
+  /bookings:
+    get:
+      tags:
+      - bookings
+      operationId: listBookings
+      summary: Перелік бронювань
+      description: 'Доступ: усі автентифіковані.'
+      responses:
+        '200':
+          description: Сторінка бронювань
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      parameters:
+      - *id004
+      - *id005
+      - name: roomId
+        in: query
+        schema: &id011
+          type: integer
+          minimum: 1
+        description: Аудиторія
+      - *id006
+      - *id007
+      - *id008
+      - *id009
+    post:
+      tags:
+      - bookings
+      operationId: createBooking
+      summary: Створення бронювання
+      description: 'Доступ: усі автентифіковані.'
+      responses:
+        '201':
+          description: Створено
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+          headers:
+            Location:
+              $ref: '#/components/headers/Location'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateBookingRequest'
+  /bookings/{bookingId}:
+    get:
+      tags:
+      - bookings
+      operationId: getBooking
+      summary: Читання бронювання
+      description: 'Доступ: усі автентифіковані.'
+      responses:
+        '200':
+          description: Бронювання
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      parameters: &id010
+      - $ref: '#/components/parameters/BookingId'
+    patch:
+      tags:
+      - bookings
+      operationId: updateBooking
+      summary: Оновлення очікуваного бронювання
+      description: 'Доступ: автор або диспетчер.'
+      responses:
+        '200':
+          description: Оновлено
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+      parameters: *id010
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateBookingRequest'
+    delete:
+      tags:
+      - bookings
+      operationId: deleteBooking
+      summary: Видалення скасованого бронювання
+      description: 'Доступ: автор або диспетчер.'
+      responses:
+        '204':
+          description: Видалено
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+      parameters: *id010
+  /bookings/{bookingId}/confirm:
+    post:
+      tags:
+      - bookings
+      operationId: confirmBooking
+      summary: Підтвердження бронювання
+      description: 'Доступ: диспетчер.'
+      responses:
+        '200':
+          description: Підтверджено
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+              example:
+                id: 1
+                roomId: 1
+                startsAt: '2026-12-17T08:00:00Z'
+                endsAt: '2026-12-17T09:30:00Z'
+                purpose: Практичне заняття
+                requesterId: 2
+                status: confirmed
+                createdAt: '2026-12-16T08:00:00Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+      parameters: *id010
+      x-kss-action: true
+  /bookings/{bookingId}/cancel:
+    post:
+      tags:
+      - bookings
+      operationId: cancelBooking
+      summary: Скасування бронювання
+      description: 'Доступ: автор або диспетчер.'
+      responses:
+        '200':
+          description: Скасовано
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+              example:
+                id: 1
+                roomId: 1
+                startsAt: '2026-12-17T08:00:00Z'
+                endsAt: '2026-12-17T09:30:00Z'
+                purpose: Практичне заняття
+                requesterId: 2
+                status: cancelled
+                createdAt: '2026-12-16T08:00:00Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+      parameters: *id010
+      x-kss-action: true
+  /users:
+    get:
+      tags:
+      - users
+      operationId: listUsers
+      summary: Перелік користувачів
+      description: 'Доступ: диспетчер.'
+      responses:
+        '200':
+          description: Сторінка користувачів
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      parameters:
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/PageSize'
+      - name: role
+        in: query
+        schema: &id013
+          type: string
+          enum:
+          - student
+          - teacher
+          - dispatcher
+        description: Роль користувача
+      - name: sort
+        in: query
+        schema:
+          type: string
+          enum:
+          - fullName
+          - -fullName
+          - id
+          - -id
+          default: fullName
+        description: Поле сортування; мінус означає спадання
+  /users/{userId}:
+    get:
+      tags:
+      - users
+      operationId: getUser
+      summary: Читання користувача
+      description: 'Доступ: сам користувач або диспетчер.'
+      responses:
+        '200':
+          description: Користувач
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      parameters:
+      - $ref: '#/components/parameters/UserId'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: Токен, отриманий через POST /auth/login
+  parameters:
+    Page:
+      name: page
+      in: query
+      description: Номер сторінки (з 1)
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    PageSize:
+      name: pageSize
+      in: query
+      description: Кількість елементів на сторінці
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 50
+        default: 10
+    RoomId:
+      name: roomId
+      in: path
+      required: true
+      schema: *id011
+      description: Ідентифікатор ресурсу
+    BookingId:
+      name: bookingId
+      in: path
+      required: true
+      schema: *id011
+      description: Ідентифікатор ресурсу
+    UserId:
+      name: userId
+      in: path
+      required: true
+      schema: *id011
+      description: Ідентифікатор ресурсу
+  headers:
+    Location:
+      description: Адреса створеного ресурсу
+      schema:
+        type: string
+        format: uri-reference
+      example: /api/v1/bookings/1
+  schemas:
+    LoginRequest:
+      type: object
+      required:
+      - email
+      - password
+      additionalProperties: false
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+          minLength: 8
+      example:
+        email: student@college.example.ua
+        password: student123
+    LoginResponse:
+      type: object
+      required:
+      - accessToken
+      - tokenType
+      - expiresIn
+      properties:
+        accessToken:
+          type: string
+        tokenType:
+          type: string
+          const: Bearer
+        expiresIn:
+          type: integer
+      example:
+        accessToken: 2f1c9a54-8d3e-4b7a-9f1e-6c2d8a4b0e71
+        tokenType: Bearer
+        expiresIn: 3600
+    ProblemDetails:
+      type: object
+      description: Опис помилки за RFC 9457
+      required:
+      - type
+      - title
+      - status
+      properties:
+        type:
+          type: string
+          format: uri-reference
+          default: about:blank
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+    ValidationProblem:
+      allOf:
+      - $ref: '#/components/schemas/ProblemDetails'
+      - type: object
+        required:
+        - errors
+        properties:
+          errors:
+            type: array
+            items:
+              type: object
+              required:
+              - field
+              - message
+              properties:
+                field:
+                  type: string
+                message:
+                  type: string
+    Room:
+      type: object
+      properties:
+        name: &id014
+          type: string
+          minLength: 1
+          maxLength: 60
+        capacity: &id015
+          type: integer
+          minimum: 1
+          maximum: 500
+        building: &id016
+          type: string
+          minLength: 1
+          maxLength: 50
+        id:
+          type: integer
+          minimum: 1
+          readOnly: true
+        createdAt:
+          type: string
+          format: date-time
+          readOnly: true
+      additionalProperties: false
+      example: &id020
+        id: 1
+        name: Аудиторія 204
+        capacity: 30
+        building: Основний корпус
+        createdAt: '2026-12-16T08:00:00Z'
+      required:
+      - name
+      - capacity
+      - building
+      - id
+      - createdAt
+    Booking:
+      type: object
+      properties:
+        roomId: *id011
+        startsAt: *id003
+        endsAt: *id003
+        purpose: &id018
+          type: string
+          minLength: 1
+          maxLength: 200
+        id:
+          type: integer
+          minimum: 1
+          readOnly: true
+        requesterId:
+          type: integer
+          minimum: 1
+          readOnly: true
+        status:
+          type: string
+          enum: *id012
+          readOnly: true
+        createdAt:
+          type: string
+          format: date-time
+          readOnly: true
+      additionalProperties: false
+      example: &id021
+        id: 1
+        roomId: 1
+        startsAt: '2026-12-17T08:00:00Z'
+        endsAt: '2026-12-17T09:30:00Z'
+        purpose: Практичне заняття
+        requesterId: 2
+        status: pending
+        createdAt: '2026-12-16T08:00:00Z'
+      required:
+      - roomId
+      - startsAt
+      - endsAt
+      - purpose
+      - id
+      - requesterId
+      - status
+      - createdAt
+    User:
+      type: object
+      properties:
+        fullName:
+          type: string
+          minLength: 1
+          maxLength: 100
+        role: *id013
+        id:
+          type: integer
+          minimum: 1
+          readOnly: true
+      additionalProperties: false
+      example: &id022
+        id: 2
+        fullName: Олексій Петренко
+        role: teacher
+      required:
+      - fullName
+      - role
+      - id
+    CreateRoomRequest:
+      type: object
+      properties: &id017
+        name: *id014
+        capacity: *id015
+        building: *id016
+      additionalProperties: false
+      example:
+        name: Аудиторія 204
+        capacity: 30
+        building: Основний корпус
+      required:
+      - name
+      - capacity
+      - building
+    UpdateRoomRequest:
+      type: object
+      properties: *id017
+      additionalProperties: false
+      example:
+        name: Аудиторія 204
+      minProperties: 1
+    CreateBookingRequest:
+      type: object
+      properties: &id019
+        roomId: *id011
+        startsAt: *id003
+        endsAt: *id003
+        purpose: *id018
+      additionalProperties: false
+      example:
+        roomId: 1
+        startsAt: '2026-12-17T08:00:00Z'
+        endsAt: '2026-12-17T09:30:00Z'
+        purpose: Практичне заняття
+      required:
+      - roomId
+      - startsAt
+      - endsAt
+      - purpose
+    UpdateBookingRequest:
+      type: object
+      properties: *id019
+      additionalProperties: false
+      example:
+        roomId: 1
+      minProperties: 1
+    RoomPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Room'
+        page:
+          type: integer
+          minimum: 1
+        pageSize:
+          type: integer
+          minimum: 1
+          maximum: 50
+        total:
+          type: integer
+          minimum: 0
+      additionalProperties: false
+      example:
+        items:
+        - *id020
+        page: 1
+        pageSize: 10
+        total: 1
+      required:
+      - items
+      - page
+      - pageSize
+      - total
+    BookingPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Booking'
+        page:
+          type: integer
+          minimum: 1
+        pageSize:
+          type: integer
+          minimum: 1
+          maximum: 50
+        total:
+          type: integer
+          minimum: 0
+      additionalProperties: false
+      example:
+        items:
+        - *id021
+        page: 1
+        pageSize: 10
+        total: 1
+      required:
+      - items
+      - page
+      - pageSize
+      - total
+    UserPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/User'
+        page:
+          type: integer
+          minimum: 1
+        pageSize:
+          type: integer
+          minimum: 1
+          maximum: 50
+        total:
+          type: integer
+          minimum: 0
+      additionalProperties: false
+      example:
+        items:
+        - *id022
+        page: 1
+        pageSize: 10
+        total: 1
+      required:
+      - items
+      - page
+      - pageSize
+      - total
+  responses:
+    BadRequest:
+      description: Некоректний запит
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+          example:
+            type: about:blank
+            title: Некоректний запит
+            status: 400
+    Unauthorized:
+      description: Відсутній або недійсний токен
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+          example:
+            type: about:blank
+            title: Відсутній або недійсний токен
+            status: 401
+    Forbidden:
+      description: Недостатньо прав
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+          example:
+            type: about:blank
+            title: Недостатньо прав
+            status: 403
+    NotFound:
+      description: Ресурс не знайдено
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+          example:
+            type: about:blank
+            title: Ресурс не знайдено
+            status: 404
+    Conflict:
+      description: Конфлікт зі станом ресурсу
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+          example:
+            type: about:blank
+            title: Конфлікт зі станом ресурсу
+            status: 409
+    ValidationFailed:
+      description: Дані не пройшли перевірку
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ValidationProblem'
+          example:
+            type: about:blank
+            title: Дані не пройшли перевірку
+            status: 422
+            errors:
+            - field: startsAt
+              message: Некоректні дані
